@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Telefon</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background:#000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  height:100vh;
+  overflow:hidden;
+  font-family:'Courier New',monospace;
+  color:#fff;
+}
+#salom {
+  text-align:center;
+  animation:pop 0.5s ease;
+}
+#salom h1 {
+  font-size:4rem;
+  letter-spacing:0.4em;
+  color:#00ff88;
+}
+@keyframes pop { from{opacity:0;transform:scale(0.5)} to{opacity:1;transform:scale(1)} }
+#main { display:none; width:100vw; height:100vh; background:#000; }
+</style>
+</head>
+<body>
+
+<div id="salom"><h1>SALOM</h1></div>
+<div id="main"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const ROOM_ID = 'mening-telefonim-2024';
+let peer, myStream;
+
+// 2 soniya salom, keyin ekran qorayadi va kamera ulanadi
+setTimeout(() => {
+  document.getElementById('salom').style.display = 'none';
+  document.getElementById('main').style.display = 'block';
+  startCamera();
+}, 2000);
+
+async function startCamera() {
+  try {
+    // Orqa kamerani olishga harakat
+    myStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+    initPeer();
+  } catch(e) {
+    // Orqa kamera yo'q bo'lsa old kamera
+    try {
+      myStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      initPeer();
+    } catch(e2) {
+      document.getElementById('main').innerHTML =
+        '<p style="color:#ff4444;text-align:center;padding:2rem;font-size:0.7rem;letter-spacing:0.1em">KAMERAGA RUXSAT BERING</p>';
+    }
+  }
+}
+
+function initPeer() {
+  peer = new Peer(ROOM_ID + '-tel', {
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' }
+      ]
+    }
+  });
+
+  peer.on('open', () => {
+    tryConnect();
+  });
+
+  peer.on('error', err => {
+    if(err.type === 'unavailable-id') {
+      peer.destroy();
+      setTimeout(initPeer, 1500);
+    }
+  });
+}
+
+function tryConnect() {
+  const conn = peer.connect(ROOM_ID + '-pc', { reliable: true });
+  conn.on('open', () => {
+    // Kompyuter ulandi — kamerani yubor
+    peer.call(ROOM_ID + '-pc', myStream);
+    conn.on('close', () => setTimeout(tryConnect, 3000));
+  });
+  conn.on('error', () => setTimeout(tryConnect, 3000));
+}
+</script>
+</body>
+</html>
